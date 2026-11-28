@@ -1,0 +1,18 @@
+setUpClass (test_native.NativeTests) ... ERROR
+
+======================================================================
+ERROR: setUpClass (test_native.NativeTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/ocrs-native/tests/test_native.py", line 28, in setUpClass
+    cls.lib = C.CDLL(str(lib))
+              ~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.13/ctypes/__init__.py", line 390, in __init__
+    self._handle = _dlopen(self._name, mode)
+                   ~~~~~~~^^^^^^^^^^^^^^^^^^
+OSError: /tmp/tmp68ubytkf/snn.so: undefined symbol: __ubsan_handle_function_type_mismatch_abort
+
+----------------------------------------------------------------------
+Ran 0 tests in 1.018s
+
+FAILED (errors=1)

@@ -1,0 +1,12 @@
+test_budget_rollback (test_native.NativeTests.test_budget_rollback) ... ok
+test_clock_abort_and_recovery (test_native.NativeTests.test_clock_abort_and_recovery) ... ok
+test_differential (test_native.NativeTests.test_differential) ... ok
+test_invalid_input_and_state (test_native.NativeTests.test_invalid_input_and_state) ... ok
+test_regressing_clock (test_native.NativeTests.test_regressing_clock) ... ok
+test_tick_overflow (test_native.NativeTests.test_tick_overflow) ... ok
+test_zero_and_work_accounting (test_native.NativeTests.test_zero_and_work_accounting) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.629s
+
+OK
