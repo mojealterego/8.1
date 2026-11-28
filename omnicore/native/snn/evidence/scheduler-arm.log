@@ -1,0 +1,9 @@
+  Class:                             ELF32
+  Type:                              REL (Relocatable file)
+  Machine:                           ARM
+  Flags:                             0x5000000, Version5 EABI
+         U __aeabi_memclr8
+         U __aeabi_memcpy8
+         U __aeabi_uidiv
+         U ocr_snn_step
+f54fcd5ce8222dc499d914850abe033321267f17ef6eb7fb09be5083d06aa1bf  /tmp/sched-arm.o

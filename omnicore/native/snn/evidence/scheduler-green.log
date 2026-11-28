@@ -1,0 +1,9 @@
+PASS priority
+PASS admission
+PASS starvation
+PASS expired_flood
+PASS queue_expiry
+PASS execution_abort
+PASS isolation_and_parity
+PASS invalid_and_clock
+scheduler bytes=14600
