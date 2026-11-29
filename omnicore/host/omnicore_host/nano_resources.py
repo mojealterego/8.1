@@ -33,7 +33,7 @@ class NanoGovernor:
         self._slot = threading.BoundedSemaphore(1)
 
     @contextmanager
-    def admit(self) -> Iterator[None]:
+    def admit(self) -> Iterator[int]:
         if not self._slot.acquire(blocking=False):
             raise ResourceDenied('worker_busy')
         try:
@@ -45,7 +45,7 @@ class NanoGovernor:
                 raise ResourceDenied('memory_snapshot_invalid')
             if available < WORKER_ADDRESS_SPACE + SYSTEM_RESERVE:
                 raise ResourceDenied('memory_pressure')
-            yield
+            yield available
         finally:
             self._slot.release()
 

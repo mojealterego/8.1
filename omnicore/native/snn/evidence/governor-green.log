@@ -1,0 +1,7 @@
+test_invalid_input_and_reuse (test_governed_fabric.GovernedTests.test_invalid_input_and_reuse) ... ok
+test_pressure_busy_recovery_and_ffi (test_governed_fabric.GovernedTests.test_pressure_busy_recovery_and_ffi) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.095s
+
+OK

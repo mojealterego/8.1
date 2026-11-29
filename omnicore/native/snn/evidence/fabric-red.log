@@ -1,0 +1,5 @@
+tests/test_fabric.c:1:10: fatal error: 'fabric.h' file not found
+    1 | #include "fabric.h"
+      |          ^~~~~~~~~~
+1 error generated.
+exit=1
