@@ -1,0 +1,7 @@
+Exception in thread "main" java.lang.UnsatisfiedLinkError: no ocr_fabric_jni in java.library.path: /tmp/ocr-java
+	at java.base/java.lang.ClassLoader.loadLibrary(ClassLoader.java:2458)
+	at java.base/java.lang.Runtime.loadLibrary0(Runtime.java:916)
+	at java.base/java.lang.System.loadLibrary(System.java:2064)
+	at org.omnicore.snn.NativeFabric.<clinit>(NativeFabric.java:5)
+	at JniSmoke.main(JniSmoke.java:5)
+exit=1

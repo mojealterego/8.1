@@ -1,0 +1,8 @@
+tests/test_unified.c:18:12: error: call to undeclared function 'ocr_fabric_submit_priority'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   18 |     assert(ocr_fabric_submit_priority(f,lane,id,8192,budget,w,sf,lc)==0); return id;
+      |            ^
+tests/test_unified.c:21:26: error: call to undeclared function 'ocr_fabric_rank'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   21 |     uint64_t r=0; assert(ocr_fabric_rank(f,lane,id,&r)==0); return r;
+      |                          ^
+18 errors generated.
+exit=1

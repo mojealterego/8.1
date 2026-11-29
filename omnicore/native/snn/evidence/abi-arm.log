@@ -1,0 +1,5 @@
+  Class:                             ELF32
+  Type:                              REL (Relocatable file)
+  Machine:                           ARM
+  Flags:                             0x5000000, Version5 EABI
+4fcb57ab654957692e6b089dc13516a4c674059890a23efa2dd82a064681a538  /tmp/ocr-abi-arm.o

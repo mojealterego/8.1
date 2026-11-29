@@ -1,6 +1,6 @@
 #include "scheduler.h"
-#define QUANTUM 500000ULL
-static uint64_t sat_add(uint64_t a,uint64_t b) { return b>UINT64_MAX-a?UINT64_MAX:a+b; }
+#include "priority.h"
+_Static_assert(OCR_MAX_BYPASS==OCR_PRIORITY_MAX_BYPASS,"aging contract");
 void ocr_scheduler_init(ocr_scheduler *s) { if(s) *s=(ocr_scheduler){0}; }
 static int valid_clock(const ocr_scheduler *s,uint64_t now) { return !s->clock_seen || now>=s->last_clock; }
 int ocr_scheduler_submit(ocr_scheduler *s,uint32_t lane,const int32_t input[16],
@@ -12,23 +12,16 @@ int ocr_scheduler_submit(ocr_scheduler *s,uint32_t lane,const int32_t input[16],
     if(!valid_clock(s,now)) return OCR_SCHED_CLOCK;
     if(s->jobs[lane].pending) return OCR_SCHED_BUSY;
     if(s->issued==UINT64_MAX) return OCR_SCHED_EXHAUSTED;
-    uint32_t score=(45*warmth+35*speedup+20*criticality)/100;
-    if(score<50) score=50;
     ocr_job job={.id=s->issued+1,.admitted=s->dispatched,.deadline=now+budget_ns,
-        .virtual_deadline=sat_add(s->virtual_time,QUANTUM*1000/score),.work_limit=work_limit,.pending=1};
+        .virtual_deadline=ocr_priority_deadline(s->virtual_time,warmth,speedup,criticality),.work_limit=work_limit,.pending=1};
     for(unsigned i=0;i<16;i++) job.input[i]=input[i];
     s->jobs[lane]=job; s->issued=job.id; s->clock_seen=1; s->last_clock=now; *id=job.id;
     return OCR_SCHED_OK;
 }
 /* Aged work FIFO first, then expired work FIFO, then virtual deadline. */
 static int better(const ocr_job *a,const ocr_job *b,uint64_t now,uint64_t count) {
-    int aa=count-a->admitted>=OCR_MAX_BYPASS,ab=count-b->admitted>=OCR_MAX_BYPASS;
-    if(aa!=ab) return aa;
-    if(aa) return a->id<b->id;
-    int ea=now>=a->deadline,eb=now>=b->deadline;
-    if(ea!=eb) return ea;
-    if(ea) return a->id<b->id;
-    return a->virtual_deadline<b->virtual_deadline||(a->virtual_deadline==b->virtual_deadline&&a->id<b->id);
+    return ocr_priority_before(a->id,a->admitted,a->deadline,a->virtual_deadline,
+        b->id,b->admitted,b->deadline,b->virtual_deadline,now,count);
 }
 typedef struct { ocr_snn_clock real; void *ctx; uint64_t start,last; int first,bad; } clock_guard;
 /* The SNN measures the entire dispatch budget from the captured first instant. */
@@ -66,6 +59,6 @@ int ocr_scheduler_dispatch(ocr_scheduler *s,ocr_snn_clock clock,void *context,oc
     }
     job->pending=0;
     ++s->dispatched; /* <= issued; issued never wraps */
-    s->virtual_time=sat_add(s->virtual_time,QUANTUM);
+    s->virtual_time=ocr_priority_advance(s->virtual_time,OCR_PRIORITY_QUANTUM);
     return OCR_SCHED_OK;
 }
