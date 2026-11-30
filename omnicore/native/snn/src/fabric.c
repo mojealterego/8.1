@@ -150,3 +150,4 @@ int ocr_fabric_release(ocr_fabric *f,uint32_t lane,uint64_t token) {
     if(s->phase==QUEUED) return OCR_FAB_BUSY;
     s->phase=FREE; return OCR_FAB_OK;
 }
+#include "checkpoint.inc"

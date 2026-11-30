@@ -1,0 +1,11 @@
+tests/test_checkpoint.c:37:24: error: use of undeclared identifier 'OCR_CHECKPOINT_BYTES'
+   37 |     unsigned char data[OCR_CHECKPOINT_BYTES], copy[OCR_CHECKPOINT_BYTES];
+      |                        ^
+tests/test_checkpoint.c:37:52: error: use of undeclared identifier 'OCR_CHECKPOINT_BYTES'
+   37 |     unsigned char data[OCR_CHECKPOINT_BYTES], copy[OCR_CHECKPOINT_BYTES];
+      |                                                    ^
+tests/test_checkpoint.c:40:12: error: call to undeclared function 'ocr_checkpoint_export'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   40 |     assert(ocr_checkpoint_export(a,data,sizeof(data))==0);
+      |            ^
+20 errors generated.
+exit=1

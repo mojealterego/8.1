@@ -9,7 +9,7 @@ fn main() {
     assert!(os == "linux" || os == "android", "Linux/Android only");
     let src = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("../src");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    for file in ["snn.c", "snn.h", "r3mem.h", "fabric.c", "fabric.h", "priority.h", "generate_weights.py"] {
+    for file in ["snn.c", "snn.h", "r3mem.h", "fabric.c", "fabric.h", "priority.h", "checkpoint.inc", "generate_weights.py"] {
         println!("cargo:rerun-if-changed={}", src.join(file).display());
     }
     let tool = |key: &str, default: &str| {

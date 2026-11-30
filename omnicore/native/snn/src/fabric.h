@@ -33,4 +33,17 @@ int ocr_fabric_run_adaptive(ocr_fabric *f,ocr_thermal_policy *policy,uint64_t av
     int32_t temperature_mc,uint32_t battery,uint32_t charging);
 int ocr_fabric_result(ocr_fabric *f,uint32_t lane,uint64_t token,const ocr_snn_result **result);
 int ocr_fabric_release(ocr_fabric *f,uint32_t lane,uint64_t token);
+/* Version 1: canonical big-endian, 28 lanes, CRC32 (not authentication).
+ * All leases must be released. Import only into a fresh fabric. Cache is cold
+ * after restore; deadlines and old results are not persisted. */
+#define OCR_CHECKPOINT_BYTES 11564U
+enum { OCR_CK_OK=0, OCR_CK_INVALID=1, OCR_CK_BUSY=2, OCR_CK_IO=4,
+       OCR_CK_CORRUPT=5, OCR_CK_UNCERTAIN=6 };
+int ocr_checkpoint_export(const ocr_fabric *f,unsigned char *data,size_t size);
+int ocr_checkpoint_import(ocr_fabric *f,const unsigned char *data,size_t size);
+/* dirfd is an owned, private directory (0700 or stricter), dedicated names
+ * snn.checkpoint and .snn.checkpoint.tmp. Cooperating processes use flock.
+ * UNCERTAIN means rename succeeded but directory fsync failed. */
+int ocr_checkpoint_save(const ocr_fabric *f,int dirfd);
+int ocr_checkpoint_load(ocr_fabric *f,int dirfd);
 #endif
