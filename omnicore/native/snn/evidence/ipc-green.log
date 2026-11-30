@@ -1,0 +1,9 @@
+PASS SCM_RIGHTS without inherited data FD, live lock contention and clean producer exit
+PASS mid-frame rollback, result callback rejection and recovery
+PASS 40 cross-process frames, exact SNN/cache parity
+PASS phase validation, fencing, bounded admission and no duplicate execution
+PASS actual producer/worker/reader death, recovery and fencing
+PASS queue deadline and clock regression rollback
+PASS descriptor validation, rejected writes and recovery
+mapping bytes=272
+exit=0

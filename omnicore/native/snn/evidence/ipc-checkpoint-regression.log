@@ -1,0 +1,6 @@
+PASS 28 lanes, 140 restored frames and token continuity
+PASS corruption, bounds, transactional import
+PASS active leases, pending and unconsumed results rejected
+PASS atomic file replacement, process crash, uncertain fsync, private directory and symlink rejection
+PASS exclusive lock, explicit directory FD, restrictive umask, hardlink and oversized file
+exit=0

@@ -1,0 +1,6 @@
+PASS expiry_and_partitions
+PASS cache_parity_and_rollback
+PASS parallel_batch_and_nano_admission
+PASS bus_leases_and_recovery
+fabric bytes=91672
+exit=0
