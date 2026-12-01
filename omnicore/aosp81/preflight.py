@@ -17,10 +17,12 @@ from git_checkout import CheckoutError, checked_head
 
 OWNER_SHA = '4a9acdc305c27336f8ef74505800bcc541f6052e'
 OWNER_NAME = 'mojealterego/8.1'
-MIN_FULL_MANIFEST_PROJECTS = 100
+UPSTREAM_MANIFEST_BLOB = 'db59d0d1005e159ea18559d744e9635e6a02883f'
+MAX_MANIFEST_BYTES = 8_000_000
+Inventory = dict[str, tuple[str, str, tuple[tuple[str, str, str], ...]]]
 REQUIRED_PROJECT_DIRS = (
     'frameworks/base', 'art', 'bionic', 'system/core',
-    'frameworks/native', 'build', 'libcore',
+    'frameworks/native', 'build/make', 'libcore',
 )
 SHA_RE = re.compile(r'[a-f0-9]{40}\Z')
 
@@ -29,19 +31,32 @@ class GateError(RuntimeError):
     """Fail closed when a source invariant cannot be proven."""
 
 
-def _xml(path: Path) -> ET.Element:
-    contents = path.read_bytes()
-    if len(contents) > 8_000_000:
+def _read_manifest(path: Path) -> bytes:
+    with path.open('rb') as handle:
+        contents = handle.read(MAX_MANIFEST_BYTES + 1)
+    if len(contents) > MAX_MANIFEST_BYTES:
         raise GateError('manifest_too_large')
-    if b'<!DOCTYPE' in contents.upper() or b'<!ENTITY' in contents.upper():
+    return contents
+
+
+def _parse_manifest(contents: bytes) -> ET.Element:
+    try:
+        text = contents.decode('utf-8-sig')
+    except UnicodeError as exc:
+        raise GateError('invalid_xml_encoding') from exc
+    if '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
         raise GateError('DTD_not_allowed')
     try:
-        node = ET.fromstring(contents)
+        node = ET.fromstring(text)
     except ET.ParseError as exc:
         raise GateError('invalid_xml') from exc
     if node.tag != 'manifest':
         raise GateError('not_a_manifest')
     return node
+
+
+def _xml(path: Path) -> ET.Element:
+    return _parse_manifest(_read_manifest(path))
 
 
 def validate_manifest(path: Path) -> None:
@@ -73,21 +88,61 @@ def _safe_rel_path(value: str) -> bool:
     return all(c not in ('', '.', '..', '.repo', '.git') and not c.startswith('.repo') for c in value.split('/')) and str(p) == value
 
 
-def validate_lock_manifest(path: Path, *, min_projects: int = MIN_FULL_MANIFEST_PROJECTS) -> dict[str, str]:
-    """Require SHA-pinned *all* projects from `repo manifest -r`.
+def _project_identity(project: ET.Element, default_remote: str) -> tuple[str, str, tuple[tuple[str, str, str], ...]]:
+    links = []
+    for child in project:
+        src, dest = child.get('src', ''), child.get('dest', '')
+        if child.tag not in ('copyfile', 'linkfile') or not _safe_rel_path(src) or not _safe_rel_path(dest):
+            raise GateError('unexpected_project_child')
+        links.append((child.tag, src, dest))
+    return project.get('name', ''), project.get('remote', default_remote), tuple(sorted(links))
 
-    min_projects=100 for production. A smaller threshold is solely for minimal
-    synthetic unit-test fixture; it is not exposed in CLI.
-    """
-    root = _xml(path)
-    projects = root.findall('project')
-    if len(projects) < min_projects:
-        raise GateError('too_few_projects:' + str(len(projects)))
+
+def load_upstream_inventory(path: Path, *, expected_blob: str | None = None) -> Inventory:
+    """Use the exact upstream release manifest, including notdefault projects."""
+    contents = _read_manifest(path)
+    blob = hashlib.sha1(f'blob {len(contents)}\0'.encode() + contents).hexdigest()
+    if blob != (UPSTREAM_MANIFEST_BLOB if expected_blob is None else expected_blob):
+        raise GateError('upstream_manifest_blob_mismatch')
+    root = _parse_manifest(contents)
+    inventory: Inventory = {}
+    for project in root.findall('project'):
+        relative = project.get('path') or project.get('name', '')
+        if not _safe_rel_path(relative) or relative in inventory:
+            raise GateError('invalid_upstream_project_path:' + relative)
+        inventory[relative] = _project_identity(project, 'aosp')
+    if inventory.get('frameworks/base') != ('platform/frameworks/base', 'aosp', ()):
+        raise GateError('invalid_upstream_owner_project')
+    inventory['frameworks/base'] = (OWNER_NAME, 'omnicore-github', ())
+    if set(REQUIRED_PROJECT_DIRS) - inventory.keys():
+        raise GateError('invalid_upstream_inventory')
+    return inventory
+
+
+def validate_lock_manifest(path: Path, *, expected_inventory: Inventory) -> dict[str, str]:
+    return _validate_lock(_read_manifest(path), expected_inventory)
+
+
+def _validate_lock(contents: bytes, expected_inventory: Inventory) -> dict[str, str]:
+    """Require exact inventory/identity and explicit Git SHA for every project."""
+    root = _parse_manifest(contents)
+    if any(child.tag not in ('remote', 'default', 'project', 'repo-hooks', 'notice', 'manifest-server') for child in root):
+        raise GateError('unresolved_manifest')
+    defaults = root.findall('default')
+    if len(defaults) > 1:
+        raise GateError('unresolved_manifest')
+    default_remote = defaults[0].get('remote', '') if defaults else ''
+    remotes = root.findall('remote')
+    for name, fetch in (('omnicore-github', 'https://github.com/'), ('aosp', '..')):
+        matches = [remote for remote in remotes if remote.get('name') == name]
+        if len(matches) != 1 or matches[0].get('fetch') != fetch:
+            raise GateError('owner_remote_mismatch' if name == 'omnicore-github' else 'upstream_remote_mismatch')
+    if len(remotes) != 2:
+        raise GateError('unexpected_manifest_remote')
     mapping: dict[str, str] = {}
-    found_owner = False
-    for project in projects:
-        name = project.get('name', '')
-        target_path = project.get('path') or name
+    identities: Inventory = {}
+    for project in root.findall('project'):
+        target_path = project.get('path') or project.get('name', '')
         revision = project.get('revision', '')
         if not _safe_rel_path(target_path):
             raise GateError('unsafe_project_path:' + target_path)
@@ -96,18 +151,16 @@ def validate_lock_manifest(path: Path, *, min_projects: int = MIN_FULL_MANIFEST_
         if not SHA_RE.fullmatch(revision):
             raise GateError('unpinned_revision:' + target_path)
         mapping[target_path] = revision
-        if target_path == 'frameworks/base':
-            if name != OWNER_NAME or revision != OWNER_SHA or project.get('remote') != 'omnicore-github':
-                raise GateError('owner_fork_mismatch')
-            found_owner = True
-    if not found_owner:
-        raise GateError('owner_fork_missing')
-    missing = sorted(set(REQUIRED_PROJECT_DIRS) - mapping.keys())
-    if missing:
-        raise GateError('required_projects_missing:' + ','.join(missing))
-    remotes = [p for p in root.findall('remote') if p.get('name') == 'omnicore-github']
-    if len(remotes) != 1 or remotes[0].get('fetch') != 'https://github.com/':
-        raise GateError('owner_remote_mismatch')
+        identities[target_path] = _project_identity(project, default_remote)
+    missing = sorted(expected_inventory.keys() - mapping.keys())
+    extra = sorted(mapping.keys() - expected_inventory.keys())
+    if missing or extra:
+        raise GateError('inventory_mismatch:missing=' + ','.join(missing) + ';extra=' + ','.join(extra))
+    for relative, expected in expected_inventory.items():
+        if identities[relative] != expected:
+            raise GateError('project_identity_mismatch:' + relative)
+    if mapping.get('frameworks/base') != OWNER_SHA:
+        raise GateError('owner_fork_mismatch')
     return mapping
 
 
@@ -118,8 +171,8 @@ def _git_head(project: Path) -> str:
         raise GateError(str(exc) + ':' + str(project)) from exc
 
 
-def verify_checkout(root: Path, lock_path: Path | None = None, *, min_projects: int = MIN_FULL_MANIFEST_PROJECTS) -> dict:
-    """Gate SOURCE_PINNED_CHECKOUT; not a build or 100%-completeness proof."""
+def verify_checkout(root: Path, lock_path: Path | None = None) -> dict:
+    """Check exact release inventory and local Git HEADs; not remote SHA provenance."""
     root = root.resolve(strict=True)
     missing = [name for name in REQUIRED_PROJECT_DIRS if not (root / name).is_dir()]
     if missing:
@@ -128,7 +181,9 @@ def verify_checkout(root: Path, lock_path: Path | None = None, *, min_projects: 
         raise GateError('lock_required')
     if not (root / '.repo/manifest.xml').is_file():
         raise GateError('repo_checkout_marker_missing')
-    mapping = validate_lock_manifest(lock_path, min_projects=min_projects)
+    inventory = load_upstream_inventory(root / '.repo/manifests/default.xml')
+    lock_contents = _read_manifest(lock_path)
+    mapping = _validate_lock(lock_contents, inventory)
     # Detect symlinks/missing directories for ALL projects before Git SHA checks.
     for relative in mapping:
         project = root / relative
@@ -153,7 +208,7 @@ def verify_checkout(root: Path, lock_path: Path | None = None, *, min_projects: 
         'gate': 'F0_SOURCE_PINNED_CHECKOUT', 'result': 'PASS',
         'framework_commit': OWNER_SHA,
         'verified_projects': len(mapping),
-        'lock_sha256': hashlib.sha256(lock_path.read_bytes()).hexdigest(),
+        'lock_sha256': hashlib.sha256(lock_contents).hexdigest(),
         'build_status': 'NOT_TESTED', 'emulator_status': 'NOT_TESTED',
     }
 
