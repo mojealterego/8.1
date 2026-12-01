@@ -8,4 +8,5 @@ PRODUCT_MANUFACTURER := OmniCore
 
 # Do not remove Launcher3, SystemUI, FallbackHome, PackageInstaller or telephony.
 PRODUCT_PACKAGES += OmniCoreHome
+PRODUCT_PACKAGES += OmniCoreSnn
 PRODUCT_PROPERTY_OVERRIDES += ro.omnicore.profile=EMULATOR

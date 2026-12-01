@@ -1,0 +1,12 @@
+PASS curated 16-file overlay, signature permission and separate service process
+python3 -I -c 'import pathlib,runpy,sys; pathlib.Path(sys.argv[2]).write_text(runpy.run_path(sys.argv[1])["generate"](),encoding="ascii")' /tmp/tmp.ybx3NgXcFn/staged/src/generate_weights.py /tmp/tmp.ybx3NgXcFn/gen/weights.inc
+/tmp/tmp.ybx3NgXcFn/gen/weights.inc: OK
+PASS authorization, admission, telemetry failure, bounds and result lifecycle
+PASS death, owner reset, stale generation and stale death callback
+PASS link-to-death failure, immediate death and backend failure cleanup
+PASS deterministic contention, death during active run and terminal destruction
+PASS all seven permission checks, UID isolation and one owner
+PASS trusted telemetry, thermal hysteresis, memory pressure and identity restoration
+PASS 20 modeled Binder calls through real JNI, exact native frame parity
+PASS death fencing, fresh native state, dead-client rejection and service destruction
+PASS staged native build, Java 8 compatibility, UBSan trap and JNI checks

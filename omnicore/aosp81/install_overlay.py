@@ -1,6 +1,6 @@
 """Staged, fail-closed installation of OmniCore AOSP build overlay.
 
-Only two known source directories are ever installed. This tool never invokes
+Only three approved components are installed. This tool never invokes
 repo sync, flashes devices, changes bootloader, or overwrites existing files.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from preflight import verify_checkout, GateError
+from snn_overlay import stage_snn
 
 COMPONENTS = (
     ('packages/apps/OmniCoreHome', 'packages/apps/OmniCoreHome'),
@@ -50,6 +51,7 @@ def _inspect_destination(root: Path, dest: Path) -> None:
 
 def install_overlay(
     aosp_root: Path, overlay_root: Path, *, lock_path: Path, apply: bool = False,
+    native_root: Path | None = None,
 ) -> dict:
     """Require full verified AOSP pins then optionally copy approved components.
 
@@ -61,9 +63,19 @@ def install_overlay(
         raise OverlayError('source_gate_did_not_pass')
     aosp = aosp_root.resolve(strict=True)
     overlay = overlay_root.resolve(strict=True)
+    native = native_root if native_root is not None else overlay.parent.parent / 'native/snn'
+    with tempfile.TemporaryDirectory(prefix='omnicore-snn-source-') as tmp:
+        staged_snn = Path(tmp) / 'OmniCoreSnn'
+        stage_snn(native, staged_snn)
+        sources = tuple((overlay / src, dst) for src, dst in COMPONENTS)
+        sources += ((staged_snn, 'packages/apps/OmniCoreSnn'),)
+        return _install_components(aosp, sources, source_report, apply)
+
+
+def _install_components(aosp: Path, sources: tuple[tuple[Path, str], ...],
+                        source_report: dict, apply: bool) -> dict:
     planned: list[tuple[Path, Path, str]] = []
-    for src_name, dst_name in COMPONENTS:
-        src = overlay / src_name
+    for src, dst_name in sources:
         dest = aosp / dst_name
         if not src.is_dir() or src.is_symlink():
             raise OverlayError('missing_or_symlink_source:' + str(src))

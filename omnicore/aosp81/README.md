@@ -8,7 +8,8 @@ The `omnicore.xml` local manifest replaces the upstream `frameworks/base` projec
 
 - `preflight.py`: F0 source pin verification against a **resolved, revision-locked** manifest (`repo manifest -r`), rejecting incomplete checkouts, unpinned SHAs, missing Git projects, symlink directory escapes, mismatched commits. `F0_MANIFEST_ONLY PASS` does **not** mean source checkout is available.
 - `product/packages/apps/OmniCoreHome`: first **offline-only, non-privileged** Android API 27 HOME candidate. Uses a static Canvas view, Dialer, SAF files picker and Settings; deliberately does not remove Launcher3 or FallbackHome.
-- `product/device/omnicore/generic`: exploratory x86_64 emulator product inheriting `aosp_x86_64.mk`, adding OmniCoreHome.
+- `product/device/omnicore/generic`: exploratory x86_64 emulator product inheriting `aosp_x86_64.mk`, adding OmniCoreHome and OmniCoreSnn.
+- `OmniCoreSnn`: signature-gated Android bound service with native C11/JNI SNN backend, staged from `../native/snn`; host/model tested, not Android-built. See `../native/snn/BINDER_EVIDENCE.md`.
 - `install_overlay.py`: non-destructive, idempotent installer with default dry-run, no overwrite, conflict checks and cleanup on failure; requires source gate first.
 - `build_generic.sh`: actual host build orchestration; invokes installed AOSP make system, propagates failures through `pipefail` and checks output image. **It has not run against a real AOSP checkout in this environment.**
 - `verify_generic_build.py`: offline image **sanity check**, not evidence of emulator boot or ROM production.
@@ -43,7 +44,7 @@ python3 /path/to/fork/omnicore/aosp81/preflight.py \
 python3 /path/to/fork/omnicore/aosp81/install_overlay.py \
   --aosp /path/to/aosp --lock /path/to/aosp/manifest.lock.xml
 
-# Execute real build (copies the two overlay directories, no flashing).
+# Execute real build (copies the three overlay components, no flashing).
 /path/to/fork/omnicore/aosp81/build_generic.sh \
   /path/to/aosp /path/to/aosp/manifest.lock.xml
 ```

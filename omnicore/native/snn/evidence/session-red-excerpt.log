@@ -1,0 +1,14 @@
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+tests/SessionTest.java:37: error: package SessionController does not exist
+    static SessionController.Sample sample(long mib) { return new SessionController.Sample(mib*1048576,39000,80,false); }
+                            ^
+tests/SessionTest.java:12: error: package SessionController does not exist
+    static final class Life implements SessionController.Lifetime {
+                                                        ^
+tests/SessionTest.java:17: error: package SessionController does not exist
+  location: class SessionTest
+8 errors
+3 warnings
+exit=1

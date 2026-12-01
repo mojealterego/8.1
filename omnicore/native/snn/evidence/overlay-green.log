@@ -1,0 +1,14 @@
+test_apply_copies_three_component_directories (test_install_overlay.OverlayInstallationTests.test_apply_copies_three_component_directories) ... ok
+test_apply_twice_is_idempotent (test_install_overlay.OverlayInstallationTests.test_apply_twice_is_idempotent) ... ok
+test_conflict_service_prevents_other_components (test_install_overlay.OverlayInstallationTests.test_conflict_service_prevents_other_components) ... ok
+test_dry_run_does_not_write (test_install_overlay.OverlayInstallationTests.test_dry_run_does_not_write) ... ok
+test_fails_closed_when_source_gate_missing (test_install_overlay.OverlayInstallationTests.test_fails_closed_when_source_gate_missing) ... ok
+test_missing_native_source_fails_before_any_installation (test_install_overlay.OverlayInstallationTests.test_missing_native_source_fails_before_any_installation) ... ok
+test_refuses_existing_conflicting_files (test_install_overlay.OverlayInstallationTests.test_refuses_existing_conflicting_files) ... ok
+test_refuses_symlink_parent_directory (test_install_overlay.OverlayInstallationTests.test_refuses_symlink_parent_directory) ... ok
+test_symlink_native_source_fails_before_any_installation (test_install_overlay.OverlayInstallationTests.test_symlink_native_source_fails_before_any_installation) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.060s
+
+OK
