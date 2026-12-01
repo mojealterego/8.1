@@ -24,13 +24,18 @@ python3 "$SCRIPT_DIR/install_overlay.py" --aosp "$AOSP_DIR" --lock "$LOCK_FILE" 
 cd "$AOSP_DIR"
 source build/envsetup.sh
 lunch omnicore_emulator_x86_64-eng
+# Resolve the output selected by AOSP, including custom OUT_DIR configurations.
+PRODUCT_OUT="$(get_abs_build_var PRODUCT_OUT)"
+if [[ "$PRODUCT_OUT" != /* || "$PRODUCT_OUT" == / ]]; then
+  echo "Invalid AOSP PRODUCT_OUT" >&2
+  exit 2
+fi
 
 mkdir -p "$AOSP_DIR/out/omnicore-evidence"
 LOG="$AOSP_DIR/out/omnicore-evidence/build.log"
 # pipefail ensures Ninja/make failure is not masked by tee.
 m -j"$JOBS" 2>&1 | tee "$LOG"
 
-PRODUCT_OUT="$AOSP_DIR/out/target/product/generic_x86_64"
 python3 "$SCRIPT_DIR/verify_generic_build.py" --product-out "$PRODUCT_OUT" \
   | tee "$AOSP_DIR/out/omnicore-evidence/image-sanity.json"
 sha256sum "$LOCK_FILE" > "$AOSP_DIR/out/omnicore-evidence/manifest.sha256"
