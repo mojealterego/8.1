@@ -6,7 +6,7 @@ The `omnicore.xml` local manifest replaces the upstream `frameworks/base` projec
 
 ## Current deliverables
 
-- `preflight.py`: F0 exact upstream release inventory verification (600 projects, including notdefault), using the pinned Git blob of `.repo/manifests/default.xml`, against a resolved, revision-locked manifest (`repo manifest -r`), plus existing local Git integrity checks. See `F0_INVENTORY_EVIDENCE.md`. This does not independently prove upstream release SHA provenance. `F0_MANIFEST_ONLY PASS` does **not** mean source checkout is available.
+- `preflight.py`: F0 exact upstream release inventory verification (600 projects, including notdefault), using the pinned Git blob of `.repo/manifests/default.xml`, against a resolved, revision-locked manifest (`repo manifest -r`), plus existing local Git integrity checks. See `F0_INVENTORY_EVIDENCE.md`. The checkout gate additionally requires official upstream release tag ref equality (see F0_PROVENANCE_EVIDENCE.md); it needs network access to the official HTTPS origin and rejects unavailable or mismatched refs. This does not constitute signed historical provenance. `F0_MANIFEST_ONLY PASS` does **not** mean source checkout is available.
 - `product/packages/apps/OmniCoreHome`: first **offline-only, non-privileged** Android API 27 HOME candidate. Uses a static Canvas view, Dialer, SAF files picker and Settings; deliberately does not remove Launcher3 or FallbackHome.
 - `product/device/omnicore/generic`: exploratory x86_64 emulator product inheriting `aosp_x86_64.mk`, adding OmniCoreHome and OmniCoreSnn.
 - `OmniCoreSnn`: signature-gated Android bound service with native C11/JNI SNN backend, staged from `../native/snn`; host/model tested, not Android-built. See `../native/snn/BINDER_EVIDENCE.md`.

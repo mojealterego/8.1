@@ -1,6 +1,6 @@
 """OmniCore 8.1 source gate: local override and all pinned AOSP checkouts.
 
-Only compares on-disk sources to a resolved, revision-locked repo manifest.
+Checks local source revisions and official upstream release-tag references.
 It never claims AOSP builds or emulator boots and never downloads/changes code.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import sys
 from xml.etree import ElementTree as ET
 
 from git_checkout import CheckoutError, checked_head
+from release_provenance import ProvenanceError, verify_release_revisions
 
 OWNER_SHA = '4a9acdc305c27336f8ef74505800bcc541f6052e'
 OWNER_NAME = 'mojealterego/8.1'
@@ -172,7 +173,7 @@ def _git_head(project: Path) -> str:
 
 
 def verify_checkout(root: Path, lock_path: Path | None = None) -> dict:
-    """Check exact release inventory and local Git HEADs; not remote SHA provenance."""
+    """Check exact release inventory, local Git HEADs and official release refs."""
     root = root.resolve(strict=True)
     missing = [name for name in REQUIRED_PROJECT_DIRS if not (root / name).is_dir()]
     if missing:
@@ -204,10 +205,15 @@ def verify_checkout(root: Path, lock_path: Path | None = None) -> dict:
             raise GateError('head_mismatch:' + relative + ':' + head)
     if not (root / 'frameworks/base/packages/SystemUI/Android.mk').is_file():
         raise GateError('framework_systemui_missing')
+    try:
+        verified_refs = verify_release_revisions(mapping, inventory, owner_sha=OWNER_SHA)
+    except ProvenanceError as exc:
+        raise GateError(str(exc)) from exc
     return {
         'gate': 'F0_SOURCE_PINNED_CHECKOUT', 'result': 'PASS',
         'framework_commit': OWNER_SHA,
         'verified_projects': len(mapping),
+        'verified_release_refs': verified_refs,
         'lock_sha256': hashlib.sha256(lock_contents).hexdigest(),
         'build_status': 'NOT_TESTED', 'emulator_status': 'NOT_TESTED',
     }

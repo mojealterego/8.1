@@ -81,7 +81,7 @@ class LockedManifestTests(unittest.TestCase):
                 self.checkout(self.lock)
 
     def test_checks_every_project_head(self):
-        with patch('preflight._git_head', side_effect=lambda p: PIN if p.name == 'base' else DUMMY) as head:
+        with patch('preflight._git_head', side_effect=lambda p: PIN if p.name == 'base' else DUMMY) as head, patch('release_provenance._lookup', return_value=DUMMY):
             result = self.checkout(self.lock)
             self.assertEqual(result['verified_projects'], 7)
             self.assertEqual(head.call_count, 7)

@@ -116,8 +116,8 @@ class SourceInventoryTests(unittest.TestCase):
             shas[path] = git('rev-parse', 'HEAD').strip()
             root.find(f"project[@path='{path}']").set('revision', shas[path])
         self.write(self.lock, root)
-        # Only trust anchors are substituted; actual manifest parsing and Git commands run.
-        with patch.object(preflight, 'UPSTREAM_MANIFEST_BLOB', self.blob), patch.object(preflight, 'OWNER_SHA', shas['frameworks/base']):
+        # Trust anchors and upstream transport are substituted; local Git commands run.
+        with patch.object(preflight, 'UPSTREAM_MANIFEST_BLOB', self.blob), patch.object(preflight, 'OWNER_SHA', shas['frameworks/base']), patch('release_provenance._lookup', side_effect=lambda name, timeout: shas['build/make' if name == 'platform/build' else name.removeprefix('platform/')]):
             result = preflight.verify_checkout(aosp, self.lock)
             self.assertEqual(result['verified_projects'], len(PATHS))
             (aosp / 'art/source.txt').write_text('tampered')
