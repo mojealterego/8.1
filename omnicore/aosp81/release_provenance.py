@@ -56,7 +56,7 @@ def verify_release_revisions(mapping: Mapping[str, str], inventory: Mapping[str,
     """Return number of verified upstream refs; the owner fork is separately pinned."""
     if set(mapping) != set(inventory) or mapping.get('frameworks/base') != owner_sha:
         raise ProvenanceError('release_inventory_mismatch')
-    if inventory.get('frameworks/base', ())[:2] != ('mojealterego/8.1', 'omnicore-github'):
+    if inventory.get('frameworks/base', ())[:2] != ('mojealterego/OmniCore-Revolution-System-8.1', 'omnicore-github'):
         raise ProvenanceError('untrusted_release_project')
     deadline = time.monotonic() + TOTAL_TIMEOUT
     verified = 0

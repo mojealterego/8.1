@@ -29,7 +29,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
                 provenance.parse_release_refs(output)
 
     def test_exact_inventory_release_match(self):
-        inventory = {'frameworks/base': ('mojealterego/8.1', 'omnicore-github', ()),
+        inventory = {'frameworks/base': ('mojealterego/OmniCore-Revolution-System-8.1', 'omnicore-github', ()),
                      'art': ('platform/art', 'aosp', ()), 'build/make': ('platform/build', 'aosp', ())}
         mapping = {'frameworks/base': C, 'art': A, 'build/make': B}
         with patch.object(provenance, '_lookup', side_effect=[A, B]) as lookup:
@@ -40,7 +40,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
                 provenance.verify_release_revisions(mapping, inventory, owner_sha=C)
 
     def test_missing_extra_or_untrusted_projects(self):
-        inventory = {'frameworks/base': ('mojealterego/8.1', 'omnicore-github', ())}
+        inventory = {'frameworks/base': ('mojealterego/OmniCore-Revolution-System-8.1', 'omnicore-github', ())}
         for mapping in ({}, {'frameworks/base': C, 'extra': A}, {'frameworks/base': A}):
             with self.subTest(mapping=mapping), self.assertRaises(provenance.ProvenanceError):
                 provenance.verify_release_revisions(mapping, inventory, owner_sha=C)
@@ -69,7 +69,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
                 provenance._lookup(name, 1)
 
     def test_deadline_and_failure_do_not_continue(self):
-        inventory = {'frameworks/base': ('mojealterego/8.1', 'omnicore-github', ()),
+        inventory = {'frameworks/base': ('mojealterego/OmniCore-Revolution-System-8.1', 'omnicore-github', ()),
                      'art': ('platform/art', 'aosp', ()), 'build/make': ('platform/build', 'aosp', ())}
         mapping = {'frameworks/base': C, 'art': A, 'build/make': B}
         with patch.object(provenance.time, 'monotonic', side_effect=[0, 901]), patch.object(provenance, '_lookup') as lookup:
@@ -96,7 +96,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
             result = git('ls-remote', '--exit-code', str(repo), TAG, TAG+'^{}')
             self.assertEqual(provenance.parse_release_refs(result), release)
             self.assertNotEqual(provenance.parse_release_refs(result), later)
-            inventory = {'frameworks/base': ('mojealterego/8.1', 'omnicore-github', ()), 'art': ('platform/art', 'aosp', ())}
+            inventory = {'frameworks/base': ('mojealterego/OmniCore-Revolution-System-8.1', 'omnicore-github', ()), 'art': ('platform/art', 'aosp', ())}
             with patch.object(provenance, '_lookup', side_effect=lambda *args: provenance.parse_release_refs(git('ls-remote', '--exit-code', str(repo), TAG, TAG+'^{}'))):
                 self.assertEqual(provenance.verify_release_revisions({'frameworks/base': C, 'art': release}, inventory, owner_sha=C), 1)
                 with self.assertRaisesRegex(provenance.ProvenanceError, 'release_revision_mismatch'):

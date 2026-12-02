@@ -21,6 +21,14 @@ class SourceGateTests(unittest.TestCase):
     def test_pinned_manifest_valid(self):
         validate_manifest(self.good)
 
+    def test_canonical_renamed_repository(self):
+        from preflight import OWNER_NAME, OWNER_SHA
+        self.assertEqual(OWNER_NAME, 'mojealterego/OmniCore-Revolution-System-8.1')
+        self.assertEqual(OWNER_SHA, '4a9acdc305c27336f8ef74505800bcc541f6052e')
+        self.assertIn('name="' + OWNER_NAME + '"', self.good.read_text())
+        with self.assertRaisesRegex(GateError, 'unpinned_or_untrusted_project'):
+            validate_manifest(self.replace(OWNER_NAME, 'mojealterego/8.1'))
+
     def test_moving_branch_rejected(self):
         with self.assertRaisesRegex(GateError,'unpinned_or_untrusted_project'):
             validate_manifest(self.replace('4a9acdc305c27336f8ef74505800bcc541f6052e','main'))

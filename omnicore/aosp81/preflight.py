@@ -15,9 +15,10 @@ from xml.etree import ElementTree as ET
 
 from git_checkout import CheckoutError, checked_head
 from release_provenance import ProvenanceError, verify_release_revisions
+from materialization import MaterializationError, verify_materializations
 
 OWNER_SHA = '4a9acdc305c27336f8ef74505800bcc541f6052e'
-OWNER_NAME = 'mojealterego/8.1'
+OWNER_NAME = 'mojealterego/OmniCore-Revolution-System-8.1'
 UPSTREAM_MANIFEST_BLOB = 'db59d0d1005e159ea18559d744e9635e6a02883f'
 MAX_MANIFEST_BYTES = 8_000_000
 Inventory = dict[str, tuple[str, str, tuple[tuple[str, str, str], ...]]]
@@ -76,7 +77,7 @@ def validate_manifest(path: Path) -> None:
     if len(root) != 3:
         raise GateError('unknown_manifest_items')
     project = projects[0]
-    expected = ('mojealterego/8.1', 'frameworks/base', 'omnicore-github', OWNER_SHA)
+    expected = ('mojealterego/OmniCore-Revolution-System-8.1', 'frameworks/base', 'omnicore-github', OWNER_SHA)
     actual = tuple(project.get(x) for x in ('name', 'path', 'remote', 'revision'))
     if actual != expected or list(project):
         raise GateError('unpinned_or_untrusted_project')
@@ -206,6 +207,10 @@ def verify_checkout(root: Path, lock_path: Path | None = None) -> dict:
     if not (root / 'frameworks/base/packages/SystemUI/Android.mk').is_file():
         raise GateError('framework_systemui_missing')
     try:
+        verified_materializations = verify_materializations(root, inventory)
+    except MaterializationError as exc:
+        raise GateError(str(exc)) from exc
+    try:
         verified_refs = verify_release_revisions(mapping, inventory, owner_sha=OWNER_SHA)
     except ProvenanceError as exc:
         raise GateError(str(exc)) from exc
@@ -214,6 +219,7 @@ def verify_checkout(root: Path, lock_path: Path | None = None) -> dict:
         'framework_commit': OWNER_SHA,
         'verified_projects': len(mapping),
         'verified_release_refs': verified_refs,
+        'verified_materializations': verified_materializations,
         'lock_sha256': hashlib.sha256(lock_contents).hexdigest(),
         'build_status': 'NOT_TESTED', 'emulator_status': 'NOT_TESTED',
     }
