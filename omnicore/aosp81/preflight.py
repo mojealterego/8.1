@@ -19,6 +19,7 @@ from materialization import MaterializationError, verify_materializations
 
 OWNER_SHA = '4a9acdc305c27336f8ef74505800bcc541f6052e'
 OWNER_NAME = 'mojealterego/OmniCore-Revolution-System-8.1'
+RELEASE_TAG = 'refs/tags/android-8.1.0_r1'
 UPSTREAM_MANIFEST_BLOB = 'db59d0d1005e159ea18559d744e9635e6a02883f'
 MAX_MANIFEST_BYTES = 8_000_000
 Inventory = dict[str, tuple[str, str, tuple[tuple[str, str, str], ...]]]
@@ -94,7 +95,8 @@ def _project_identity(project: ET.Element, default_remote: str) -> tuple[str, st
     links = []
     for child in project:
         src, dest = child.get('src', ''), child.get('dest', '')
-        if child.tag not in ('copyfile', 'linkfile') or not _safe_rel_path(src) or not _safe_rel_path(dest):
+        if (child.tag not in ('copyfile', 'linkfile') or set(child.attrib) != {'src', 'dest'}
+                or list(child) or not _safe_rel_path(src) or not _safe_rel_path(dest)):
             raise GateError('unexpected_project_child')
         links.append((child.tag, src, dest))
     return project.get('name', ''), project.get('remote', default_remote), tuple(sorted(links))
@@ -125,20 +127,68 @@ def validate_lock_manifest(path: Path, *, expected_inventory: Inventory) -> dict
     return _validate_lock(_read_manifest(path), expected_inventory)
 
 
+def _validate_export_envelope(root: ET.Element, expected_inventory: Inventory) -> None:
+    """Accept only the flat release lock envelope emitted for this AOSP tree."""
+    if root.attrib:
+        raise GateError('invalid_manifest_root')
+    if any(child.tag not in ('remote', 'default', 'project', 'repo-hooks', 'notice') for child in root):
+        raise GateError('unresolved_manifest')
+    notices = root.findall('notice')
+    if len(notices) > 1 or any(n.attrib or list(n) for n in notices):
+        raise GateError('unresolved_manifest')
+    hooks = root.findall('repo-hooks')
+    expected_hooks = expected_inventory.get('tools/repohooks', ())[:2] == ('platform/tools/repohooks', 'aosp')
+    if len(hooks) != int(expected_hooks):
+        raise GateError('invalid_repo_hooks')
+    if hooks:
+        hook = hooks[0]
+        if (set(hook.attrib) != {'in-project', 'enabled-list'} or list(hook)
+                or hook.get('in-project') != 'platform/tools/repohooks'
+                or hook.get('enabled-list', '').split() != ['pre-upload']):
+            raise GateError('invalid_repo_hooks')
+
+
+def _validate_export_metadata(project: ET.Element, revision: str) -> None:
+    allowed = {'name', 'path', 'remote', 'revision', 'upstream', 'dest-branch',
+               'groups', 'clone-depth', 'sync-c', 'sync-s', 'sync-tags'}
+    if set(project.attrib) - allowed:
+        raise GateError('invalid_project_metadata')
+    for key in ('upstream', 'dest-branch'):
+        if key in project.attrib and project.get(key) not in (RELEASE_TAG, revision):
+            raise GateError('invalid_project_metadata')
+    for key in ('sync-c', 'sync-s', 'sync-tags'):
+        if key in project.attrib and project.get(key) not in ('true', 'false'):
+            raise GateError('invalid_project_metadata')
+    depth = project.get('clone-depth')
+    if depth is not None and not re.fullmatch(r'[1-9][0-9]{0,8}', depth):
+        raise GateError('invalid_project_metadata')
+
+
 def _validate_lock(contents: bytes, expected_inventory: Inventory) -> dict[str, str]:
     """Require exact inventory/identity and explicit Git SHA for every project."""
     root = _parse_manifest(contents)
-    if any(child.tag not in ('remote', 'default', 'project', 'repo-hooks', 'notice', 'manifest-server') for child in root):
-        raise GateError('unresolved_manifest')
+    _validate_export_envelope(root, expected_inventory)
     defaults = root.findall('default')
     if len(defaults) > 1:
         raise GateError('unresolved_manifest')
     default_remote = defaults[0].get('remote', '') if defaults else ''
+    if defaults:
+        default = defaults[0]
+        if (set(default.attrib) - {'remote', 'revision', 'sync-j'} or list(default)
+                or default_remote not in ('', 'aosp')
+                or default.get('revision', RELEASE_TAG) != RELEASE_TAG
+                or not re.fullmatch(r'[1-9][0-9]{0,8}', default.get('sync-j', '4'))):
+            raise GateError('invalid_default_metadata')
     remotes = root.findall('remote')
     for name, fetch in (('omnicore-github', 'https://github.com/'), ('aosp', '..')):
         matches = [remote for remote in remotes if remote.get('name') == name]
         if len(matches) != 1 or matches[0].get('fetch') != fetch:
             raise GateError('owner_remote_mismatch' if name == 'omnicore-github' else 'upstream_remote_mismatch')
+        remote = matches[0]
+        allowed = {'name', 'fetch', 'review'} if name == 'aosp' else {'name', 'fetch'}
+        if (set(remote.attrib) - allowed or list(remote)
+                or ('review' in remote.attrib and remote.get('review') != 'https://android-review.googlesource.com/')):
+            raise GateError('invalid_remote_metadata')
     if len(remotes) != 2:
         raise GateError('unexpected_manifest_remote')
     mapping: dict[str, str] = {}
@@ -152,6 +202,7 @@ def _validate_lock(contents: bytes, expected_inventory: Inventory) -> dict[str, 
             raise GateError('duplicate_project_path:' + target_path)
         if not SHA_RE.fullmatch(revision):
             raise GateError('unpinned_revision:' + target_path)
+        _validate_export_metadata(project, revision)
         mapping[target_path] = revision
         identities[target_path] = _project_identity(project, default_remote)
     missing = sorted(expected_inventory.keys() - mapping.keys())
